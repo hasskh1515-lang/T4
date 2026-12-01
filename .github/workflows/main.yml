@@ -17,12 +17,19 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v4
 
-      - name: Find Android project
-        shell: bash
+      - name: Extract project ZIP
         run: |
-          PROJECT_DIR="$(find . -name settings.gradle -not -path '*/.gradle/*' -printf '%h\n' | head -n 1)"
+          ZIP_FILE=$(find . -maxdepth 2 -type f -name "*.zip" | head -n 1)
+          if [ -z "$ZIP_FILE" ]; then
+            echo "Project ZIP not found"
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/tandorost"
+          unzip -q "$ZIP_FILE" -d "$RUNNER_TEMP/tandorost"
+
+          PROJECT_DIR=$(find "$RUNNER_TEMP/tandorost" -name settings.gradle -printf '%h\n' | head -n 1)
           if [ -z "$PROJECT_DIR" ]; then
-            echo "Android project not found"
+            echo "settings.gradle not found after extraction"
             exit 1
           fi
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
@@ -36,7 +43,7 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Install Android SDK packages
+      - name: Install Android SDK
         run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
 
       - name: Set up Gradle
@@ -53,4 +60,4 @@ jobs:
           name: Tandorost-APK
           path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-
+          
